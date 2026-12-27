@@ -1,0 +1,13 @@
+{
+  "name": "codex-prompt-enhancer",
+  "version": "1.0.1",
+  "private": true,
+  "license": "MIT",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "test": "node --test test/*.test.mjs",
+    "test:codex": "node test/codex-smoke.mjs"
+  }
+}

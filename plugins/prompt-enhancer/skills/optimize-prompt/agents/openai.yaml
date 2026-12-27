@@ -1,0 +1,13 @@
+interface:
+  display_name: "优化提示词"
+  short_description: "点名后只返回本次优化稿"
+  default_prompt: "使用 $optimize-prompt，把当前草稿原文交给优化工具，并原样返回工具输出的代码块。"
+policy:
+  allow_implicit_invocation: true
+dependencies:
+  tools:
+    - type: "mcp"
+      value: "prompt_enhancer_settings"
+      description: "Pass the current user message as verbatim draft text; the tool performs all editing."
+      transport: "stdio"
+      command: "node"
