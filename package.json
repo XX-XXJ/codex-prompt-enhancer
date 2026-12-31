@@ -1,13 +1,14 @@
 {
   "name": "codex-prompt-enhancer",
-  "version": "1.0.1",
+  "version": "1.1.0",
   "private": true,
   "license": "MIT",
   "engines": {
     "node": ">=22"
   },
   "scripts": {
-    "test": "node --test test/*.test.mjs",
-    "test:codex": "node test/codex-smoke.mjs"
+    "test": "node --test test/unit/*.test.mjs",
+    "test:codex": "node test/integration/codex-smoke.mjs",
+    "eval:prompts": "node test/evaluation/rewrite-ab.mjs"
   }
 }

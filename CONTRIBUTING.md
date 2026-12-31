@@ -1,13 +1,19 @@
-# 贡献指南
+# Contributing
 
-## 报告问题
+## Report an issue
 
-在 Gitee 仓库提交 Issue 时，请附上操作系统、`node --version`、`codex --version`、插件版本、复现步骤和实际结果。使用可公开的示例草稿，并删去日志中的令牌、账号信息和私有路径。
+Include your operating system, plugin version, output from `node --version` and `codex --version`, steps to reproduce, and the result you expected. Use a prompt you can share publicly and redact credentials, account details, and private paths from logs.
 
-## 提交改动
+## Test a change
 
-1. Fork 仓库，从 `main` 创建分支。
-2. 修改后在仓库根目录运行 `npm test`。涉及安装、技能或 MCP 服务时，再运行 `npm run test:codex`。集成测试需要 PATH 中有 Codex，会使用临时配置和本地模拟模型。
-3. 提交 Pull Request，说明变更、复现或使用步骤，以及跑过的测试。
+1. Branch from `main`.
+2. Run `npm test`. If you change the plugin, installation, or MCP layer, also run `npm run test:codex` with Codex on your PATH. The integration test uses a temporary profile and a local mock model.
+3. In the pull request, describe the behavior change and the tests you ran.
 
-发布新版本时，同步更新 `package.json`、`.agents/plugins/marketplace.json` 和 `plugins/prompt-enhancer/.codex-plugin/plugin.json`，补充 `CHANGELOG.md`，并把 README 中的安装版本改为新标签。MCP 服务和 App Server 客户端从插件清单读取版本。完成验证后，在对应提交上创建 `vX.Y.Z` 标签。
+To compare rewrite rules on a real model, run `npm run --silent eval:prompts` or `node test/evaluation/rewrite-ab.mjs --model MODEL_ID --effort low`. The runner sends five synthetic drafts twice each, holding the model, reasoning effort, and length settings fixed while comparing v1.0.1 rules with the working copy. The JSON report includes outputs, timings, literal checks, and hints for manual review.
+
+## Prepare a release
+
+Update the versions in `package.json`, `.agents/plugins/marketplace.json`, and `plugins/prompt-enhancer/.codex-plugin/plugin.json` together. Update [CHANGELOG.md](CHANGELOG.md), test the release commit, and tag it as `vX.Y.Z`.
+
+Create an installable ZIP from the tag with `git archive --format=zip --prefix=codex-prompt-enhancer-X.Y.Z/ -o codex-prompt-enhancer-vX.Y.Z.zip vX.Y.Z`. Extract it and run the installation and integration checks before attaching it to the GitHub Release.

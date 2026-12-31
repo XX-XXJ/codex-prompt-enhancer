@@ -1,19 +1,21 @@
 {
   "name": "prompt-enhancer",
-  "version": "1.0.1",
+  "version": "1.1.0",
   "skills": "./skills/",
-  "description": "Rewrite one explicitly submitted text draft without performing its instructions.",
+  "description": "Rewrite a submitted draft, review changes against the original, or apply explicit feedback.",
   "interface": {
     "displayName": "提示词优化",
-    "shortDescription": "点名后只返回优化稿",
-    "longDescription": "点名「提示词优化」并发送草稿，本轮只返回优化稿。",
+    "shortDescription": "整理、评估或修订提示词",
+    "longDescription": "点名可整理草稿、对照原稿评估改写，或按反馈修订提示词。",
     "developerName": "Codex Prompt Enhancer contributors",
     "category": "Productivity",
     "capabilities": [
       "Interactive"
     ],
     "defaultPrompt": [
-      "使用 $optimize-prompt，把本条消息的草稿原文交给优化工具，并原样返回工具输出的代码块。"
+      "使用 $optimize-prompt，把本条消息的草稿原文交给优化工具，并原样返回工具输出的代码块。",
+      "使用 $iterate-prompt，按本条消息中的反馈修订上一版提示词，并原样返回工具输出的代码块。",
+      "使用 $review-prompt，对照本条消息中的原稿和优化稿，返回评估和建议反馈。"
     ]
   },
   "mcpServers": "./.mcp.json"

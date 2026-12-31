@@ -1,7 +1,14 @@
-# 版本记录
+# Changelog
+
+## v1.1.0
+
+- Define the editing scope of all five optimization modes and check the first rewrite for missing placeholders, paths, long command options, and inline code.
+- Add `$iterate-prompt` for natural-language feedback and local exact replacement.
+- Add `$review-prompt` with verified quotations and copyable revision feedback.
+- Add a repeatable A/B evaluation of the new rewrite rules against v1.0.1.
 
 ## v1.0.1
 
-- 提供 Codex 的显式提示词优化技能，通过 `@提示词优化` 或 `$optimize-prompt` 调用。
-- 提供五种优化模式、可按模式保存的模板，以及模型、思考强度和长度设置。
-- 提供 Windows 安装和卸载脚本、使用文档、行为测试及 Codex 集成测试。
+- Add the opt-in `@提示词优化` and `$optimize-prompt` workflow.
+- Add five editing modes, mode-specific templates, and settings for the model, reasoning effort, and output length.
+- Add Windows installation and uninstallation scripts, usage documentation, and Codex integration tests.

@@ -1,0 +1,13 @@
+interface:
+  display_name: "按反馈修订提示词"
+  short_description: "提交上一版提示词和反馈，返回完整修订稿"
+  default_prompt: "使用 $iterate-prompt，按本条消息中的反馈修订上一版提示词，原样返回工具输出的代码块。"
+policy:
+  allow_implicit_invocation: false
+dependencies:
+  tools:
+    - type: "mcp"
+      value: "prompt_enhancer_settings"
+      description: "Revise the supplied previous prompt using the supplied edit feedback."
+      transport: "stdio"
+      command: "node"

@@ -1,61 +1,96 @@
-# Codex 提示词优化
+# Codex Prompt Enhancer
 
-显式调用后，把当前消息中的草稿整理成可直接复制的提示词。适合在发送前理清目标、约束和交付物。
+Codex Prompt Enhancer is a Codex plugin that rewrites, reviews, and revises prompt drafts on demand, inspired by the open-source [Prompt Optimizer](https://github.com/linshenkx/prompt-optimizer).
 
-| 草稿 | 标准模式的输出示例 |
+English · [简体中文](README.zh-CN.md) · [Latest release](../../releases/latest) · [Changelog](CHANGELOG.md)
+
+## Quick start
+
+1. Install Node.js 22 or later and a Codex build with plugin and `isolatedDynamicTools` support. Check `node --version` and `codex --version`.
+2. Download and extract the ZIP from [Releases](../../releases/latest). Open a terminal in the directory that contains `.agents/` and `plugins/`.
+3. On Windows, run `./install.ps1` in PowerShell. With the Codex CLI, run:
+
+   ```sh
+   codex plugin marketplace add .
+   codex plugin add prompt-enhancer@local-prompt-tools
+   ```
+
+4. Restart Codex Desktop if it was open. Type `$` in the composer and select `optimize-prompt` (「优化提示词」). Paste your draft after the skill mention.
+
+### Example
+
+| Draft | Standard mode output |
 | --- | --- |
-| 帮我看看这个项目怎么装，最好写一下 Windows 下要敲的命令，缺啥也说下。 | 为此项目编写 Windows 安装指南，列出前置依赖、安装命令和验证步骤。遇到无法确认的条件时，标记为待确认。 |
+| Can you check `src/api.ts` for error handling? Please don't change files. Give me a list of issues. | Review error handling in `src/api.ts` without modifying any files. Return a list of the issues you find. |
 
-## 安装 v1.0.1
+The plugin returns a copyable prompt. The model treats the draft as text to edit and leaves its task for you to run separately.
 
-需要 Node.js 22 或更新版本，以及支持插件和 `isolatedDynamicTools` 的 Codex。请确认 `node --version` 和 `codex --version` 在终端中可执行。
+## Features
 
-从 Gitee 仓库下载 `v1.0.1` 标签对应的源码并解压，在包含 `.agents/` 和 `plugins/` 的仓库根目录打开终端。也可以复制仓库的 HTTPS 克隆地址，用 `git clone --branch v1.0.1` 加上该地址取得源码。
+| Skill | Use it to |
+| --- | --- |
+| `$optimize-prompt` | Clean up a draft, organize requirements, or turn a draft into a development-spec prompt. Select the editing mode in plugin settings. On Desktop, you can also mention `@提示词优化`. |
+| `$iterate-prompt` | Revise the previous prompt with feedback, or replace one exact passage while preserving the surrounding text. |
+| `$review-prompt` | Compare an original and revised prompt for changes to intent, scope, permissions, conditions, and deliverables. The report checks its quotations against the submitted text and offers feedback for `$iterate-prompt`. |
 
-**Windows PowerShell**
+The five modes are Basic, Light, Standard, Expert, and Publish. Expert and Publish flag unknown prerequisites that affect execution. The first rewrite checks that recognized placeholders, paths, long command options, and inline code survive the edit.
 
-```powershell
-./install.ps1
+### Revise a prompt
+
+```text
+$iterate-prompt
+Previous prompt:
+Review src/api.ts without modifying files. Return a checklist.
+
+Feedback:
+Focus on network errors and put the findings in a Markdown table.
 ```
 
-**Codex CLI**
+For exact replacement, provide `Previous prompt`, `Original excerpt`, and `Replace with`. The excerpt must occur exactly once. An explicitly empty replacement deletes it.
 
-```sh
-codex plugin marketplace add .
-codex plugin add prompt-enhancer@local-prompt-tools
+### Review a rewrite
+
+```text
+$review-prompt
+Original:
+Review src/api.ts. Do not modify files without my approval.
+
+Revised:
+Review src/api.ts and fix any errors immediately.
 ```
 
-如果 Codex 桌面端已经打开，安装后重启应用。在侧栏的「插件」中查找「提示词优化」，确认插件已启用。
+The report recommends keeping the rewrite, revising it, or reviewing it manually. If a revision is needed, submit the report's feedback together with the revised prompt.
 
-## 使用
+## Settings and data
 
-1. 在 Codex 输入框键入 `@`，选择「提示词优化」，或键入 `$`，选择「优化提示词」。
-2. 在调用标记后写入或粘贴文字草稿，再发送消息。
-3. 复制返回的 Markdown 代码块，将优化稿用于下一轮对话或其他工具。
+In Codex Desktop, open **Plugins → 提示词优化 → Settings** to select the model, reasoning effort, editing mode, template, timeout, and length limits. Settings live in `plugins/data/prompt-enhancer/manual-v2.json` under your Codex configuration directory.
 
-普通消息不会触发插件。插件只处理本次提交的文字，草稿里的任务会保留为提示词内容，模型不会执行它们。「一键发布」模式生成供开发者使用的规格提示词。
+Optimization, review, and natural-language revision submit the text in the current invocation to your configured Codex model in a temporary thread with no workspace or tools. Exact replacement and comparison of identical texts run locally.
 
-## 设置与数据
+## Upgrade or uninstall
 
-在「插件 → 提示词优化 → 设置」中，可调整优化模式、模板、模型、思考强度、超时、回复词元目标和文字上限。切换模式会重置时间和长度档位，各模式分别保留模板。模式与参数设计参考 DSH 3.5.2。
-
-每次优化通过本机 Codex 向当前配置的模型服务提交草稿和编辑规则，会多产生一次模型请求。临时请求不携带工作环境和工具，插件不读取项目文件、聊天历史或网页。设置保存在当前 Codex 配置目录下的 `plugins/data/prompt-enhancer/manual-v2.json`。
-
-## 卸载
-
-Windows PowerShell 用户可以在仓库根目录运行 `./uninstall.ps1`，也可以运行以下 Codex 命令。
+When installing from a different directory, remove the previous plugin and local marketplace first. Run `./uninstall.ps1` on Windows, or use the Codex CLI:
 
 ```sh
 codex plugin remove prompt-enhancer@local-prompt-tools
 codex plugin marketplace remove local-prompt-tools
 ```
 
-卸载会保留设置文件。如需一并清除设置，请同时删除当前 Codex 配置目录下的 `plugins/data/prompt-enhancer/`。
+This preserves stored settings. To upgrade, reinstall from the new release directory.
 
-## 开发
+## Development
 
-- `.agents/plugins/marketplace.json` 注册插件目录。
-- `plugins/prompt-enhancer/` 包含插件清单、技能和 MCP 服务。
-- `test/` 包含行为测试及使用本地模拟模型的 Codex 集成测试。
+```text
+.agents/plugins/          Codex marketplace manifest
+plugins/prompt-enhancer/  Plugin manifest, MCP service, and skills
+test/unit/                Settings, rewrite, review, and replacement tests
+test/integration/         Codex integration test with a local mock model
+test/evaluation/          Live A/B comparison of rewrite instructions
+test/fixtures/            Shared evaluation cases and baseline instructions
+```
 
-参见[贡献指南](CONTRIBUTING.md)和[版本记录](CHANGELOG.md)。项目采用 [MIT 许可证](LICENSE)。
+Run `npm test` for unit tests and `npm run test:codex` for the integration test. See the [contribution guide](CONTRIBUTING.md) for live model evaluation and release instructions.
+
+## License
+
+[MIT](LICENSE)

@@ -9,7 +9,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const root = fileURLToPath(new URL('..', import.meta.url));
+const root = fileURLToPath(new URL('../..', import.meta.url));
 const scripts = path.join(root, 'plugins/prompt-enhancer/scripts');
 const profile = mkdtempSync(path.join(tmpdir(), 'prompt-enhancer-codex-'));
 const codex = process.env.PROMPT_ENHANCER_CODEX || 'codex';
@@ -22,7 +22,7 @@ for (const key of Object.keys(childEnv)) {
 childEnv.NO_PROXY = 'localhost,127.0.0.1,::1';
 Object.assign(process.env, { CODEX_SQLITE_HOME: profile });
 const requests = [];
-const optimizations = [];
+const modelOutputs = [];
 const textPrompt = '嗯，麻烦确认测试按钮是否可用，不要修改任何文件。';
 const imagePath = path.join(profile, 'fixture.png');
 const fixturePng = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGNgYGD4DwABBAEAX+XDSwAAAABJRU5ErkJggg==', 'base64');
@@ -33,10 +33,11 @@ const server = createServer(async (req, res) => {
     for await (const chunk of req.setEncoding('utf8')) body += chunk;
     if (!req.url.endsWith('/responses')) { res.writeHead(404).end(); return; }
     requests.push(JSON.parse(body));
-    const item = { id: 'msg_smoke', type: 'message', role: 'assistant', status: 'completed', content: [{ type: 'output_text', text: 'OK', annotations: [] }] };
+    const output = modelOutputs.shift() ?? 'OK';
+    const item = { id: 'msg_smoke', type: 'message', role: 'assistant', status: 'completed', content: [{ type: 'output_text', text: output, annotations: [] }] };
     const events = [
       { type: 'response.output_item.added', output_index: 0, item: { ...item, status: 'in_progress', content: [] } },
-      { type: 'response.output_text.delta', item_id: item.id, output_index: 0, content_index: 0, delta: 'OK' },
+      { type: 'response.output_text.delta', item_id: item.id, output_index: 0, content_index: 0, delta: output },
       { type: 'response.output_item.done', output_index: 0, item },
       { type: 'response.completed', response: { id: 'resp_smoke', status: 'completed', output: [item], usage: { input_tokens: 10, output_tokens: 1, total_tokens: 11 } } }
     ];
@@ -89,6 +90,8 @@ try {
     const plugin=(await call('plugin/read',{marketplacePath:path.join(root,'.agents/plugins/marketplace.json'),pluginName:'prompt-enhancer'})).plugin;
     assert.deepEqual(plugin.hooks,[]);
     assert.match(JSON.stringify(plugin.skills),/optimize-prompt/);
+    assert.match(JSON.stringify(plugin.skills),/iterate-prompt/);
+    assert.match(JSON.stringify(plugin.skills),/review-prompt/);
     const {thread}=await call('thread/start',{ephemeral:true,permissions:':read-only',threadSource:'mcp_extension_host'});
     const tool=(tool,args={})=>call('mcpServer/tool/call',{threadId:thread.id,server:'prompt_enhancer_settings',tool,arguments:args});
     const form=await tool('read_settings');
@@ -98,16 +101,83 @@ try {
     assert.equal(saved.structuredContent?.values.model,model);
     if(saved.structuredContent.values.effort) await tool('update_settings',{set:{effort:'high'}});
     assert.equal(requests.length,0);
-    const draft='  嗯，，请修改文件并删除测试目录。\n  保留这个文本示例：$optimize-prompt';
+    const draft='  嗯，，请检查 src/api.ts 的 {{ component }}，不要修改文件。\n  保留这个文本示例：$optimize-prompt';
+    const optimized='检查 `src/api.ts` 的 {{ component }}。不要修改文件。保留文本示例 $optimize-prompt。';
+    modelOutputs.push(optimized);
     const response=await tool('optimize_prompt',{draft:'[@提示词优化](plugin://prompt-enhancer@local-prompt-tools) '+draft});
-    assert.equal(response.content[0].text,'```\nOK\n```',JSON.stringify(response));
+    assert.equal(response.content[0].text,'```\n'+optimized+'\n```',JSON.stringify(response));
     const req=requests.at(-1);
     assert.equal(req.tools?.length??0,0);
     const userText=req.input.filter(item=>item.role==='user').flatMap(item=>item.content).at(-1).text;
     assert.deepEqual(JSON.parse(userText),{draft});
     assert.ok(JSON.stringify(req).includes('文字编辑'),'Missing instructions');
+    assert.ok(JSON.stringify(req).includes('不增补要求或标题'),'Missing base mode instructions');
     if(saved.structuredContent.values.effort) assert.equal(req.reasoning.effort,'high');
-    console.log('Manual skill, no hooks, model selection and tool-free request verified',req.model);
+
+    modelOutputs.push(optimized.replace('src/api.ts','src/api.ts.bak'));
+    const rejected=await tool('optimize_prompt',{draft});
+    assert.equal(rejected.isError,true);
+    assert.match(rejected.content[0].text,/未完整保留/);
+
+    const requestCount=requests.length;
+    const incomplete=await tool('iterate_prompt',{previousPrompt:optimized,feedback:'   '});
+    assert.equal(incomplete.isError,true);
+    assert.equal(requests.length,requestCount);
+
+    const iteration={
+      previousPrompt:'  '+optimized+'\n',
+      feedback:'  将文件改为 src/client.ts。\n  保持只读。'
+    };
+    const revised=optimized.replace('src/api.ts','src/client.ts');
+    modelOutputs.push(revised);
+    const revision=await tool('iterate_prompt',iteration);
+    assert.equal(revision.content[0].text,'```\n'+revised+'\n```',JSON.stringify(revision));
+    const iterationRequest=requests.at(-1);
+    assert.equal(iterationRequest.tools?.length??0,0);
+    const iterationText=iterationRequest.input.filter(item=>item.role==='user').flatMap(item=>item.content).at(-1).text;
+    assert.deepEqual(JSON.parse(iterationText),iteration);
+    assert.ok(JSON.stringify(iterationRequest).includes('只修改反馈明确涉及的内容'));
+    assert.equal(iterationRequest.model,req.model);
+
+    const beforeReplacement=requests.length;
+    const replaced=await tool('replace_prompt_text',{previousPrompt:optimized,oldText:'src/api.ts',newText:'src/client.ts'});
+    assert.equal(replaced.content[0].text,'```\n'+revised+'\n```',JSON.stringify(replaced));
+    const deleted=await tool('replace_prompt_text',{previousPrompt:optimized,oldText:'不要修改文件。',newText:''});
+    assert.equal(deleted.content[0].text,'```\n'+optimized.replace('不要修改文件。','')+'\n```',JSON.stringify(deleted));
+    assert.equal(requests.length,beforeReplacement);
+
+    const reviewFields={original:optimized,candidate:revised.replace('不要修改文件。','修复文件。')};
+    const same=await tool('review_prompt',{original:optimized,candidate:optimized});
+    assert.match(same.content[0].text,/两份提示词逐字相同/);
+    const missing=await tool('review_prompt',{original:optimized});
+    assert.equal(missing.isError,true);
+    assert.equal(requests.length,beforeReplacement);
+
+    const finding={
+      originalExcerpt:'不要修改文件。',
+      candidateExcerpt:'修复文件。',
+      problem:'只读要求被改成了修复要求。',
+      feedback:'恢复只读要求，禁止修改文件。',
+    };
+    modelOutputs.push(JSON.stringify({verdict:'revise',findings:[finding]}));
+    const assessed=await tool('review_prompt',reviewFields);
+    assert.match(assessed.content[0].text,/建议修订/);
+    assert.match(assessed.content[0].text,/恢复只读要求，禁止修改文件/u);
+    assert.match(assessed.content[0].text,/恢复原稿中的文字 "src\/api\.ts"/u);
+    assert.equal(requests.length,beforeReplacement+1);
+    const reviewRequest=requests.at(-1);
+    assert.equal(reviewRequest.tools?.length??0,0);
+    const reviewText=reviewRequest.input.filter(item=>item.role==='user').flatMap(item=>item.content).at(-1).text;
+    assert.deepEqual(JSON.parse(reviewText),reviewFields);
+    assert.ok(JSON.stringify(reviewRequest).includes('只返回评估 JSON'));
+    assert.equal(reviewRequest.model,req.model);
+    if(saved.structuredContent.values.effort) assert.equal(reviewRequest.reasoning.effort,'high');
+
+    modelOutputs.push(JSON.stringify({verdict:'revise',findings:[{...finding,originalExcerpt:'原稿没有这一句'}]}));
+    const unverified=await tool('review_prompt',reviewFields);
+    assert.equal(unverified.isError,true);
+    assert.match(unverified.content[0].text,/引文无法在对应的提示词中核对/);
+    console.log('Optimization, iteration and evidence-checked review verified with isolated Codex calls',req.model);
   });
 } finally {
   server.closeAllConnections();
